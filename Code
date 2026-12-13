@@ -1,0 +1,57 @@
+from machine import Pin
+import utime
+# Change these pins to whatever you used
+trigger = Pin(14, Pin.OUT)
+echo    = Pin(15, Pin.IN)
+
+def measure_distance():
+    # Send 10 µs trigger pulse
+    trigger.off()
+    utime.sleep_us(2)
+    trigger.on()
+    utime.sleep_us(10)
+    trigger.off()
+    
+    # Measure the echo pulse duration
+    start_time = 0
+    end_time   = 0
+    
+    # Wait for echo to go high (with timeout)
+    counter = 0
+    while echo.value() == 0 and counter < 3000:   # ~30 ms timeout
+        counter += 1
+        utime.sleep_us(10)
+    if counter >= 3000:
+        return -1  # timeout - no object
+    
+    start_time = utime.ticks_us()
+    
+    # Wait for echo to go low
+    counter = 0
+    while echo.value() == 1 and counter < 10000:  # safety timeout
+        counter += 1
+        utime.sleep_us(10)
+    end_time = utime.ticks_us()
+    
+    if counter >= 10000:
+        return -1  # timeout
+    
+    # Calculate distance
+    duration = utime.ticks_diff(end_time, start_time)
+    # Speed of sound ≈ 343 m/s → 0.0343 cm/µs
+    # Divide by 2 (round trip)
+    distance_cm = (duration * 0.0343) / 2
+    
+    return round(distance_cm, 1)
+
+
+# Main loop
+print("Starting ultrasonic measurements...")
+while True:
+    dist = measure_distance()
+    if dist >= 0:
+        print(f"Distance: {dist} cm")
+    else:
+        print("No valid reading (timeout)")
+    
+    utime.sleep_ms(500)   # read every 0.5 seconds 
